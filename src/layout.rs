@@ -255,10 +255,7 @@ pub(crate) fn layout<S>(v: &View<S>, prop: (Option<f32>, Option<f32>), lx: &mut 
                 // Content can change at the same width (streamed markdown), not just on
                 // resize. Measuring only in paint left the scroll range one frame behind,
                 // making the bottom bounce on every added line. Offscreen rows stay lazy.
-                let seen = cache.seen;
-                // Appending lines to a partially visible row must not move existing text.
-                // Only a width change needs the first visible row boundary as the anchor.
-                let anchor = if was == w { seen.0 } else { cache.anchor };
+                let (seen, anchor) = (cache.seen, cache.anchor);
                 let est = |h: f32| if h.is_nan() { *row_h } else { h };
                 let old: Vec<f32> = cache.heights.iter().map(|&h| est(h)).collect();
                 let mut measure = |i: usize| {
@@ -300,7 +297,10 @@ pub(crate) fn layout<S>(v: &View<S>, prop: (Option<f32>, Option<f32>), lx: &mut 
                 }
                 let cache = lx.text.lists.entry(id).or_default();
                 for (i, h) in fresh {
-                    if was > 0.0 && i < anchor { lx.shift += h - old[i]; }
+                    // Appending lines to the clipped row must not move existing text.
+                    // Still compensate shrinkage so the offset stays inside the new range.
+                    let grows_in_place = i == seen.0 && was == w && h > old[i];
+                    if was > 0.0 && i < anchor && !grows_in_place { lx.shift += h - old[i]; }
                     cache.heights[i] = h;
                 }
             }
