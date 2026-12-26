@@ -24,8 +24,8 @@ pub(crate) struct Lx<'a> {
     pub menu: Option<u64>,
     /// The view whose tooltip shows.
     pub tip: Option<u64>,
-    /// How far lazy lists moved their anchor row while re-measuring for a new width; the
-    /// enclosing scroll view takes it into its offset (see `LNode::shift`).
+    /// The enclosing scroll view follows the anchor row as lazy lists re-measure
+    /// their rows (see `LNode::shift`).
     pub shift: f32,
     /// A bottom-following scroll measures its lazy tail before selecting the first offset.
     pub tail_viewport: Option<f32>,
@@ -255,7 +255,10 @@ pub(crate) fn layout<S>(v: &View<S>, prop: (Option<f32>, Option<f32>), lx: &mut 
                 // Content can change at the same width (streamed markdown), not just on
                 // resize. Measuring only in paint left the scroll range one frame behind,
                 // making the bottom bounce on every added line. Offscreen rows stay lazy.
-                let (seen, anchor) = (cache.seen, cache.anchor);
+                let seen = cache.seen;
+                // Appending lines to a partially visible row must not move existing text.
+                // Only a width change needs the first visible row boundary as the anchor.
+                let anchor = if was == w { seen.0 } else { cache.anchor };
                 let est = |h: f32| if h.is_nan() { *row_h } else { h };
                 let old: Vec<f32> = cache.heights.iter().map(|&h| est(h)).collect();
                 let mut measure = |i: usize| {
